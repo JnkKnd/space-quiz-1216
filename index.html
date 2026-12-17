@@ -100,7 +100,7 @@
       body::after { animation: starlight 12s ease-in-out infinite; }
     }
     button { font: inherit; }
-    button:focus-visible, [tabindex="-1"]:focus-visible {
+    button:focus-visible, summary:focus-visible, [tabindex="-1"]:focus-visible {
       outline: 3px solid var(--cp-accent);
       outline-offset: 5px;
     }
@@ -208,6 +208,16 @@
     .log-dot { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--cp-success); color: var(--cp-success); border-radius: 50%; font-size: 12px; }
     .log-dot.missed { border-color: var(--cp-danger); color: var(--cp-danger); }
     .log-caption { color: var(--cp-text-soft); font-size: 11px; margin: 8px 0 24px; }
+    .review { text-align: left; border-top: 1px solid var(--cp-border); }
+    .review summary { padding: 16px 4px; color: var(--cp-accent); font-weight: 600; cursor: pointer; border-radius: 10px; }
+    .review summary:hover { background: var(--cp-accent-soft); }
+    .review-list { list-style: none; margin: 0; padding: 0; overflow-wrap: anywhere; }
+    .review-item { padding: 20px 0; border-top: 1px solid var(--cp-border); }
+    .review-item h3 { margin: 0 0 8px; font-size: 16px; line-height: 1.7; }
+    .review-status { margin: 0 0 12px; font-weight: 700; }
+    .review-item dl { margin: 0; font-size: 14px; }
+    .review-item dt { margin-top: 12px; color: var(--cp-text-muted); font-weight: 600; }
+    .review-item dd { margin: 4px 0 0; }
     @keyframes revolve { to { transform: rotate(360deg); } }
     @keyframes twinkle { 50% { opacity: .35; transform: scale(.8); } }
     @keyframes correct-pop { 0% { transform: scale(.97); } 50% { transform: scale(1.025); } 100% { transform: scale(1); } }
@@ -292,6 +302,10 @@
       <p class="result-message" id="result-message"></p>
       <div class="flight-log" id="flight-log" aria-label="各問題の正誤"></div>
       <p class="log-caption">今回の探検の記録</p>
+      <details class="review" id="review">
+        <summary>回答を振り返る</summary>
+        <ol class="review-list" id="review-list" aria-label="今回の全10問の回答と解説"></ol>
+      </details>
       <button class="next" id="restart" type="button">もう一度、探検する <span aria-hidden="true">↻</span></button>
     </section>
     <footer>地球からはじまる<span aria-hidden="true">✦</span>10問の宇宙旅行</footer>
@@ -364,7 +378,7 @@
     let current = 0;
     let score = 0;
     let answered = false;
-    let history = [];
+    let answerHistory = [];
 
     function updateProgress(completed) {
       $("progress-fill").style.width = `${completed / questions.length * 100}%`;
@@ -414,7 +428,7 @@
       $("console-status").textContent = "解析完了";
       const item = questions[current];
       const isCorrect = selected === item.correct;
-      history.push(isCorrect);
+      answerHistory.push(selected);
       if (isCorrect) score++;
       $("score").textContent = score;
       const buttons = [...$("answers").children];
@@ -462,13 +476,38 @@
       $("result-message").textContent = reaction[3];
       $("final-score").textContent = score;
       $("flight-log").replaceChildren();
-      history.forEach((correct, index) => {
+      $("review").open = false;
+      $("review-list").replaceChildren();
+      answerHistory.forEach((selected, index) => {
+        const item = questions[index];
+        const correct = selected === item.correct;
         const dot = document.createElement("span");
         dot.className = `log-dot${correct ? "" : " missed"}`;
         dot.textContent = correct ? "✓" : "×";
         dot.setAttribute("aria-label", `第${index + 1}問：${correct ? "正解" : "不正解"}`);
         dot.title = `第${index + 1}問：${correct ? "正解" : "不正解"}`;
         $("flight-log").append(dot);
+        const entry = document.createElement("li");
+        entry.className = "review-item";
+        const heading = document.createElement("h3");
+        heading.textContent = `第${index + 1}問：${item.question}`;
+        const status = document.createElement("p");
+        status.className = "review-status";
+        status.textContent = correct ? "✓ 正解" : "× 不正解";
+        const answers = document.createElement("dl");
+        [
+          ["自分の回答", item.answers[selected]],
+          ["正解", item.answers[item.correct]],
+          ["解説", item.explanation]
+        ].forEach(([label, text]) => {
+          const term = document.createElement("dt");
+          term.textContent = label;
+          const description = document.createElement("dd");
+          description.textContent = text;
+          answers.append(term, description);
+        });
+        entry.append(heading, status, answers);
+        $("review-list").append(entry);
       });
       $("result-title").focus();
     }
@@ -481,7 +520,10 @@
     $("restart").addEventListener("click", () => {
       current = 0;
       score = 0;
-      history = [];
+      answerHistory = [];
+      $("review").open = false;
+      $("review-list").replaceChildren();
+      $("flight-log").replaceChildren();
       $("score").textContent = "0";
       $("results").hidden = true;
       $("quiz").hidden = false;
