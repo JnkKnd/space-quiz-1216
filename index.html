@@ -8,9 +8,8 @@
   <title>宇宙探検クイズ</title>
   <script>
     (() => {
-      const param = new URLSearchParams(window.location.search).get("scoutTheme");
       const theme =
-        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       document.documentElement.setAttribute("data-theme", theme);
     })();
   </script>
@@ -107,10 +106,18 @@
     button { -webkit-tap-highlight-color: var(--cp-highlight); }
     [hidden] { display: none !important; }
     .page { width: min(100% - 40px, 520px); margin: 0 auto; padding: 36px 0 24px; }
-    .masthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
     .brand { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 700; letter-spacing: .06em; }
     .brand-mark { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--cp-accent); border-radius: 50%; color: var(--cp-accent); font-size: 17px; }
     .tag { color: var(--cp-text-muted); font-size: 11px; border: 1px solid var(--cp-border); padding: 3px 10px; border-radius: 20px; letter-spacing: .05em; }
+    .theme-toggle {
+      min-height: 44px; margin-left: auto; padding: 8px 12px;
+      border: 1px solid var(--cp-border-strong); border-radius: 20px;
+      background: var(--cp-surface); color: var(--cp-text);
+      font-size: 12px; white-space: nowrap; cursor: pointer;
+    }
+    .theme-toggle:hover { background: var(--cp-accent-soft); }
+    .theme-toggle[aria-pressed="true"] { border-color: var(--cp-accent); background: var(--cp-accent-soft); color: var(--cp-accent); }
     .intro { text-align: center; padding: 20px 0 28px; }
     .orbit-art { width: 190px; height: 124px; margin: 0 auto 4px; display: block; overflow: visible; }
     .orbit { fill: none; stroke: var(--cp-border-strong); stroke-width: .8; opacity: .65; }
@@ -231,6 +238,7 @@
     <header class="masthead">
       <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span>ちいさな宇宙探検</div>
       <span class="tag">知識のミッション</span>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">ダークモード</button>
     </header>
     <section class="intro" aria-labelledby="page-title">
       <svg class="orbit-art" viewBox="0 0 190 124" aria-hidden="true">
@@ -361,10 +369,20 @@
       }
     ];
     const $ = (id) => document.getElementById(id);
+    let playQuestions = shuffleQuestions();
     let current = 0;
     let score = 0;
     let answered = false;
     let history = [];
+
+    function shuffleQuestions() {
+      const shuffled = [...questions];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
 
     function updateProgress(completed) {
       $("progress-fill").style.width = `${completed / questions.length * 100}%`;
@@ -375,7 +393,7 @@
 
     function renderQuestion(focus = false) {
       answered = false;
-      const item = questions[current];
+      const item = playQuestions[current];
       $("question-number").innerHTML = `第${current + 1}問 <span class="muted">/ 全10問</span>`;
       $("category").textContent = `✦ ${item.category}`;
       $("mission-id").textContent = `探査 ${String(current + 1).padStart(2, "0")} / 10`;
@@ -412,7 +430,7 @@
       if (answered) return;
       answered = true;
       $("console-status").textContent = "解析完了";
-      const item = questions[current];
+      const item = playQuestions[current];
       const isCorrect = selected === item.correct;
       history.push(isCorrect);
       if (isCorrect) score++;
@@ -479,6 +497,7 @@
       else { current++; renderQuestion(true); }
     });
     $("restart").addEventListener("click", () => {
+      playQuestions = shuffleQuestions();
       current = 0;
       score = 0;
       history = [];
@@ -489,11 +508,21 @@
       renderQuestion(true);
     });
     const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
-    colorScheme.addEventListener("change", (event) => {
-      if (!new URLSearchParams(location.search).has("scoutTheme")) {
-        document.documentElement.setAttribute("data-theme", event.matches ? "dark" : "light");
-      }
+    let themeOverridden = false;
+
+    function setTheme(isDark) {
+      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+      $("theme-toggle").setAttribute("aria-pressed", String(isDark));
+    }
+
+    $("theme-toggle").addEventListener("click", () => {
+      themeOverridden = true;
+      setTheme(document.documentElement.getAttribute("data-theme") !== "dark");
     });
+    colorScheme.addEventListener("change", (event) => {
+      if (!themeOverridden) setTheme(event.matches);
+    });
+    setTheme(colorScheme.matches);
     renderQuestion();
   </script>
 </body>
